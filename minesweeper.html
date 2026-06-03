@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>扫雷游戏</title>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* 页面主体样式 - 渐变背景和居中布局 */
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* 游戏容器 - 白色卡片样式 */
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 标题样式 */
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        /* 控制区域 - 难度选择和新游戏按钮 */
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        /* 下拉框和按钮的通用样式 */
+        select, button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        /* 下拉框样式 */
+        select {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        /* 按钮样式 - 渐变背景 */
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: bold;
+        }
+
+        /* 按钮悬停效果 */
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        /* 游戏信息显示区域 - 剩余地雷数和计时器 */
+        .info {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 18px;
+            color: #555;
+        }
+
+        .info span {
+            background: #f8f9fa;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+
+        /* 游戏棋盘 - 网格布局 */
+        .board {
+            display: inline-grid;
+            gap: 2px;
+            background: #ccc;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 0 auto;
+        }
+
+        /* 单个格子样式 */
+        .cell {
+            width: 35px;
+            height: 35px;
+            background: linear-gradient(145deg, #e6e6e6, #ffffff);
+            border: 2px solid #fff;
+            border-radius: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        /* 格子悬停效果 */
+        .cell:hover:not(.revealed) {
+            background: linear-gradient(145deg, #d0d0d0, #e8e8e8);
+            transform: scale(1.05);
+        }
+
+        /* 已揭开的格子样式 */
+        .cell.revealed {
+            background: #f0f0f0;
+            cursor: default;
+            border: 1px solid #ddd;
+        }
+
+        /* 地雷格子样式 */
+        .cell.mine {
+            background: #ff6b6b !important;
+        }
+
+        /* 标记旗帜的格子样式 */
+        .cell.flagged {
+            background: linear-gradient(145deg, #ffd93d, #ffb700) !important;
+        }
+
+        /* 旗帜图标 */
+        .cell.flagged::after {
+            content: '🚩';
+        }
+
+        /* 踩中的地雷格子样式 */
+        .cell.mine-hit {
+            background: #ee5a5a !important;
+        }
+
+        /* 数字颜色 - 1到8分别用不同颜色显示 */
+        .num-1 { color: #0077ff; }
+        .num-2 { color: #00aa00; }
+        .num-3 { color: #ff0000; }
+        .num-4 { color: #0000aa; }
+        .num-5 { color: #aa0000; }
+        .num-6 { color: #00aaaa; }
+        .num-7 { color: #000000; }
+        .num-8 { color: #808080; }
+
+        /* 游戏消息提示 - 胜利或失败 */
+        .message {
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+        }
+
+        /* 胜利消息样式 */
+        .message.win {
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            color: white;
+            display: block;
+        }
+
+        /* 失败消息样式 */
+        .message.lose {
+            background: linear-gradient(135deg, #e17055, #d63031);
+            color: white;
+            display: block;
+        }
+
+        /* 游戏说明区域 */
+        .instructions {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .instructions h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .instructions ul {
+            list-style-position: inside;
+        }
+
+        .instructions li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- 游戏主容器 -->
+    <div class="container">
+        <h1>💣 扫雷游戏</h1>
+        
+        <!-- 控制区域：难度选择和新游戏按钮 -->
+        <div class="controls">
+            <select id="difficulty">
+                <option value="easy">简单 (9×9, 10雷)</option>
+                <option value="medium">中等 (16×16, 40雷)</option>
+                <option value="hard">困难 (16×30, 99雷)</option>
+            </select>
+            <button onclick="initGame()">新游戏</button>
+        </div>
+
+        <!-- 游戏信息：剩余地雷数和计时器 -->
+        <div class="info">
+            <span>💣 剩余: <span id="minesLeft">10</span></span>
+            <span>⏱️ 时间: <span id="timer">0</span>s</span>
+        </div>
+
+        <!-- 游戏棋盘 -->
+        <div id="board" class="board"></div>
+
+        <!-- 游戏消息提示 -->
+        <div id="message" class="message"></div>
+
+        <!-- 游戏说明 -->
+        <div class="instructions">
+            <h3>游戏说明:</h3>
+            <ul>
+                <li>左键点击: 揭开格子</li>
+                <li>右键点击: 标记/取消标记地雷</li>
+                <li>数字表示周围8格内的地雷数量</li>
+                <li>揭开所有非地雷格子即可获胜</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 游戏状态变量 ====================
+        let board = [];              // 棋盘数据数组
+        let rows, cols, mines;       // 行数、列数、地雷数
+        let minesLeft;               // 剩余未标记的地雷数
+        let gameOver = false;        // 游戏是否结束
+        let firstClick = true;       // 是否是第一次点击（用于延迟放置地雷）
+        let timer = 0;               // 计时器
+        let timerInterval = null;   // 计时器间隔ID
+
+        // 难度配置：不同难度对应不同的棋盘大小和地雷数量
+        const difficulties = {
+            easy: { rows: 9, cols: 9, mines: 10 },
+            medium: { rows: 16, cols: 16, mines: 40 },
+            hard: { rows: 16, cols: 30, mines: 99 }
+        };
+
+        /**
+         * 初始化游戏
+         * 根据选择的难度重置游戏状态
+         */
+        function initGame() {
+            const difficulty = document.getElementById('difficulty').value;
+            const config = difficulties[difficulty];
+            rows = config.rows;
+            cols = config.cols;
+            mines = config.mines;
+            minesLeft = mines;
+            gameOver = false;
+            firstClick = true;
+            timer = 0;
+            
+            // 清除之前的计时器
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            // 重置显示
+            document.getElementById('timer').textContent = '0';
+            document.getElementById('minesLeft').textContent = minesLeft;
+            document.getElementById('message').className = 'message';
+            document.getElementById('message').textContent = '';
+
+            // 初始化棋盘数据
+            board = [];
+            for (let i = 0; i < rows; i++) {
+                board[i] = [];
+                for (let j = 0; j < cols; j++) {
+                    board[i][j] = {
+                        mine: false,           // 是否有地雷
+                        revealed: false,       // 是否已揭开
+                        flagged: false,        // 是否已标记旗帜
+                        neighborMines: 0       // 周围地雷数量
+                    };
+                }
+            }
+
+            renderBoard();
+        }
+
+        /**
+         * 放置地雷
+         * @param {number} excludeRow - 排除的行（第一次点击的位置）
+         * @param {number} excludeCol - 排除的列（第一次点击的位置）
+         * 确保第一次点击的位置及其周围没有地雷
+         */
+        function placeMines(excludeRow, excludeCol) {
+            let placed = 0;
+            while (placed < mines) {
+                const row = Math.floor(Math.random() * rows);
+                const col = Math.floor(Math.random() * cols);
+                
+                // 确保不在已有地雷的位置放置，且不在第一次点击位置周围
+                if (!board[row][col].mine && 
+                    !(Math.abs(row - excludeRow) <= 1 && Math.abs(col - excludeCol) <= 1)) {
+                    board[row][col].mine = true;
+                    placed++;
+                }
+            }
+
+            // 计算每个非地雷格子周围的地雷数量
+            for (let i = 0; i < rows; i++) {
+                for (let j = 0; j < cols; j++) {
+                    if (!board[i][j].mine) {
+                        board[i][j].neighborMines = countNeighborMines(i, j);
+                    }
+                }
+            }
+        }
+
+        /**
+         * 计算指定格子周围的地雷数量
+         * @param {number} row - 行索引
+         * @param {number} col - 列索引
+         * @returns {number} 周围地雷数量
+         */
+        function countNeighborMines(row, col) {
+            let count = 0;
+            // 检查周围8个方向
+            for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                    const newRow = row + i;
+                    const newCol = col + j;
+                    if (newRow >= 0 && newRow < rows && 
+                        newCol >= 0 && newCol < cols && 
+                        board[newRow][newCol].mine) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        /**
+         * 渲染游戏棋盘
+         * 创建所有格子的DOM元素并添加事件监听
+         */
+        function renderBoard() {
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+            boardElement.style.gridTemplateColumns = `repeat(${cols}, 35px)`;
+
+            // 创建所有格子
+            for (let i = 0; i < rows; i++) {
+                for (let j = 0; j < cols; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    
+                    // 左键点击事件
+                    cell.addEventListener('click', () => handleClick(i, j));
+                    // 右键点击事件（标记旗帜）
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        handleRightClick(i, j);
+                    });
+
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        /**
+         * 处理左键点击事件
+         * @param {number} row - 行索引
+         * @param {number} col - 列索引
+         */
+        function handleClick(row, col) {
+            // 如果游戏结束、已标记或已揭开，则不处理
+            if (gameOver || board[row][col].flagged || board[row][col].revealed) {
+                return;
+            }
+
+            // 第一次点击时放置地雷并启动计时器
+            if (firstClick) {
+                firstClick = false;
+                placeMines(row, col);
+                timerInterval = setInterval(() => {
+                    timer++;
+                    document.getElementById('timer').textContent = timer;
+                }, 1000);
+            }
+
+            // 如果点击到地雷，游戏结束
+            if (board[row][col].mine) {
+                gameOver = true;
+                revealAllMines(row, col);
+                showMessage('游戏结束! 💥', 'lose');
+                clearInterval(timerInterval);
+                return;
+            }
+
+            // 揭开格子并检查是否获胜
+            revealCell(row, col);
+            checkWin();
+        }
+
+        /**
+         * 处理右键点击事件（标记/取消标记旗帜）
+         * @param {number} row - 行索引
+         * @param {number} col - 列索引
+         */
+        function handleRightClick(row, col) {
+            // 如果游戏结束或已揭开，则不处理
+            if (gameOver || board[row][col].revealed) {
+                return;
+            }
+
+            // 切换标记状态
+            board[row][col].flagged = !board[row][col].flagged;
+            minesLeft += board[row][col].flagged ? -1 : 1;
+            document.getElementById('minesLeft').textContent = minesLeft;
+            
+            updateCell(row, col);
+        }
+
+        /**
+         * 揭开格子（递归揭开周围的空白格子）
+         * @param {number} row - 行索引
+         * @param {number} col - 列索引
+         */
+        function revealCell(row, col) {
+            // 边界检查和状态检查
+            if (row < 0 || row >= rows || col < 0 || col >= cols ||
+                board[row][col].revealed || board[row][col].flagged) {
+                return;
+            }
+
+            // 揭开当前格子
+            board[row][col].revealed = true;
+            updateCell(row, col);
+
+            // 如果周围没有地雷，递归揭开周围的格子
+            if (board[row][col].neighborMines === 0 && !board[row][col].mine) {
+                for (let i = -1; i <= 1; i++) {
+                    for (let j = -1; j <= 1; j++) {
+                        revealCell(row + i, col + j);
+                    }
+                }
+            }
+        }
+
+        /**
+         * 更新单个格子的显示
+         * @param {number} row - 行索引
+         * @param {number} col - 列索引
+         */
+        function updateCell(row, col) {
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            const data = board[row][col];
+
+            // 重置格子样式
+            cell.className = 'cell';
+            cell.textContent = '';
+
+            // 根据格子状态更新显示
+            if (data.revealed) {
+                cell.classList.add('revealed');
+                if (data.mine) {
+                    // 显示地雷
+                    cell.classList.add('mine');
+                    cell.textContent = '💣';
+                } else if (data.neighborMines > 0) {
+                    // 显示周围地雷数量
+                    cell.textContent = data.neighborMines;
+                    cell.classList.add(`num-${data.neighborMines}`);
+                }
+            } else if (data.flagged) {
+                // 显示旗帜标记
+                cell.classList.add('flagged');
+            }
+        }
+
+        /**
+         * 揭开所有地雷（游戏结束时）
+         * @param {number} hitRow - 踩中的地雷行索引
+         * @param {number} hitCol - 踩中的地雷列索引
+         */
+        function revealAllMines(hitRow, hitCol) {
+            for (let i = 0; i < rows; i++) {
+                for (let j = 0; j < cols; j++) {
+                    if (board[i][j].mine) {
+                        board[i][j].revealed = true;
+                        updateCell(i, j);
+                    }
+                }
+            }
+            // 标记踩中的地雷
+            const hitCell = document.querySelector(`[data-row="${hitRow}"][data-col="${hitCol}"]`);
+            hitCell.classList.add('mine-hit');
+        }
+
+        /**
+         * 检查是否获胜
+         * 如果所有非地雷格子都已揭开，则获胜
+         */
+        function checkWin() {
+            let unrevealedSafe = 0;
+            for (let i = 0; i < rows; i++) {
+                for (let j = 0; j < cols; j++) {
+                    if (!board[i][j].mine && !board[i][j].revealed) {
+                        unrevealedSafe++;
+                    }
+                }
+            }
+
+            if (unrevealedSafe === 0) {
+                gameOver = true;
+                clearInterval(timerInterval);
+                showMessage('恭喜获胜! 🎉', 'win');
+            }
+        }
+
+        /**
+         * 显示游戏消息
+         * @param {string} text - 消息文本
+         * @param {string} type - 消息类型（win/lose）
+         */
+        function showMessage(text, type) {
+            const message = document.getElementById('message');
+            message.textContent = text;
+            message.className = `message ${type}`;
+        }
+
+        // 页面加载时初始化游戏
+        initGame();
+    </script>
+</body>
+</html>
